@@ -76,7 +76,7 @@ fi
 
 echo "-- 2. Daemon -> ~/.local/bin, started at login by systemd --"
 install -Dm755 "$R/bin/redial-hypr" "$BIN" && ok "redial-hypr installed"
-rm -rf "$LIB/redial.new" && mkdir -p "$LIB" && cp -r "$R/redial" "$LIB/redial.new" \
+rm -rf "$LIB/redial.new" && mkdir -p "$LIB" && cp -R "$R/redial" "$LIB/redial.new" \
     && find "$LIB/redial.new" -name __pycache__ -prune -exec rm -rf {} + \
     && rm -rf "$LIB/redial" && mv "$LIB/redial.new" "$LIB/redial" && ok "daemon package installed ($LIB/redial)"
 mkdir -p "$(dirname "$UNIT")"
@@ -121,7 +121,7 @@ elif confirm "Let the dial wake this computer from sleep (sudo; any paired Bluet
         && sudo udevadm control --reload-rules && sudo udevadm trigger --action=add -s usb --attr-match=bDeviceClass=e0 && ok "wake-from-dial rule installed"
 fi
 NEED_RELOGIN=0
-if id -nG "$USER" | tr ' ' '\n' | grep -qx input; then
+if id -nG "$USER" | tr ' ' '\n' | grep -x input >/dev/null; then
     ok "already in the 'input' group"
 elif confirm "Add $USER to the 'input' group (sudo usermod -aG input)?"; then
     sudo usermod -aG input "$USER" && NEED_RELOGIN=1

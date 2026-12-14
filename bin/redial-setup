@@ -36,7 +36,7 @@ echo
 
 echo "-- Permissions --"
 
-if id -nG "$USER" | tr ' ' '\n' | grep -qx input; then
+if id -nG "$USER" | tr ' ' '\n' | grep -x input >/dev/null; then
     ok "user '$USER' is in the 'input' group"
 else
     bad "user '$USER' is not in the 'input' group -- haptics (hidraw) and scroll (uinput) will fail"
@@ -85,7 +85,7 @@ echo
 echo "-- Bluetooth pairing --"
 
 if command -v bluetoothctl >/dev/null 2>&1; then
-    if bluetoothctl devices 2>/dev/null | grep -qi "surface dial"; then
+    if bluetoothctl devices 2>/dev/null | grep -i "surface dial" >/dev/null; then
         ok "a Surface Dial is paired"
     else
         bad "no paired Surface Dial found"

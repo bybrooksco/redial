@@ -162,7 +162,7 @@ if diff -rq -x __pycache__ "$R/redial" "$LIB/redial" >/dev/null 2>&1; then
     skip "daemon package already identical"
 else
     mkdir -p "$LIB" && rm -rf "$LIB/redial.new"
-    cp -r "$R/redial" "$LIB/redial.new" && find "$LIB/redial.new" -name __pycache__ -prune -exec rm -rf {} +
+    cp -R "$R/redial" "$LIB/redial.new" && find "$LIB/redial.new" -name __pycache__ -prune -exec rm -rf {} +
     backup "$LIB/redial"
     mv "$LIB/redial.new" "$LIB/redial" && ok "daemon package installed ($LIB/redial)"
     CHANGED_DAEMON=1
@@ -250,7 +250,7 @@ RISE_TOOL="$HOME/.local/bin/redial-rise-widget"
 if [[ -f "$HOME/.config/quickshell/bar/variants/V2/BarSlot.qml" ]]; then
     if "$RISE_TOOL" --check; then
         # Already patched in: bring an older install (the old name's module and tile label) up to date.
-        if "$RISE_TOOL" --install | grep -q "^already installed"; then
+        if "$RISE_TOOL" --install | grep "^already installed" >/dev/null; then
             skip "widget already in the Rise bar"
         else
             ok "widget updated to the new name"
@@ -286,9 +286,9 @@ OLD_UDEV=/etc/udev/rules.d/70-surface-dial.rules
 if [[ -e "$OLD_UDEV" ]] && confirm "Remove the old udev rule $OLD_UDEV, now replaced (sudo)?"; then
     sudo rm "$OLD_UDEV" && sudo udevadm control --reload-rules && ok "old udev rule removed"
 fi
-if id -nG "$USER" | tr ' ' '\n' | grep -qx input; then
+if id -nG "$USER" | tr ' ' '\n' | grep -x input >/dev/null; then
     ok "already in 'input' group (in this session)"
-elif getent group input | grep -qw "$USER"; then
+elif getent group input | grep -w "$USER" >/dev/null; then
     warn "in 'input' per /etc/group but THIS SESSION predates it -- log out/in (or reboot)"
 elif confirm "Add $USER to 'input' (sudo usermod -aG -- append, never bare -G)?"; then
     sudo usermod -aG input "$USER" \

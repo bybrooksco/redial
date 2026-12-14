@@ -43,6 +43,7 @@ import time
 
 from . import guide
 from .config import (
+    BATTERY_SWAP_S,
     DROP_IN_USE_S,
     OPEN_RETRY_MAX,
     OPEN_RETRY_S,
@@ -65,8 +66,9 @@ from .devices import (
     use_monotonic_event_clock,
 )
 from .dial import Dial
-from .feedback import cant_note
+from .feedback import cant_note, notify
 from .guide import Guide, guide_enabled, guide_mode, guide_path, guide_say, tool_lines
+from .haptics import HAPTIC
 from .keys import uinput_keys
 from .log import log
 from .pen import eraser_watcher, pen_button_watcher
@@ -110,6 +112,18 @@ def pump(fh, dial):
                         dial.on_release(now)
     finally:
         fh.close()
+
+
+def battery_warning():
+    """The dial keeps dropping when its motor clicks: weak batteries. Say so where it stays seen."""
+    log("battery: dial dropped right after a haptic click twice in a row; haptics paused")
+    cant_note("battery", "Dial batteries are weak", "Replace the AAA batteries")
+    notify(
+        "Surface Dial batteries are weak",
+        "The dial disconnects whenever its motor clicks, so haptics are paused. "
+        "Fit two fresh AAA batteries; the battery percentage can still read high.",
+        urgent=True,
+    )
 
 
 def main():
@@ -156,7 +170,12 @@ def main():
             continue
         waiting = False
         retries = 0
-        log(f"attached to {path} (away {time.monotonic() - lost_at:.1f}s)")
+        away = time.monotonic() - lost_at
+        log(f"attached to {path} (away {away:.1f}s)")
+        if HAPTIC.motor_paused and away >= BATTERY_SWAP_S:
+            HAPTIC.motor_paused = False  # long enough for a battery swap: try the motor again
+            HAPTIC.brownouts = 0
+            log("battery: dial was away long enough for new batteries; haptics back on")
         dial.rot_at_attach = dial.rot_events
         STATUS["attached"] = True
         STATUS["last_use"] = time.monotonic()  # a press woke it, so someone is here
@@ -176,8 +195,11 @@ def main():
         dropped_by_us = (
             time.monotonic() - dial.stall_kick_at < DROP_IN_USE_S
         )  # stall reconnect said so
-        if attached_at < dial.last_action > time.monotonic() - DROP_IN_USE_S and not dropped_by_us:
-            cant_note("asleep", "Dial went to sleep", "Press it to wake it")
+        if HAPTIC.link_dropped(time.monotonic()):
+            battery_warning()
+        elif dial.last_action > max(attached_at, time.monotonic() - DROP_IN_USE_S):
+            if not dropped_by_us:
+                cant_note("asleep", "Dial went to sleep", "Press it to wake it")
         dial.detach()
         lost_at = time.monotonic()
         time.sleep(REATTACH_PAUSE_S)

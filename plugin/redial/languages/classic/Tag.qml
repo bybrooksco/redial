@@ -215,7 +215,7 @@ LookBase {
       id: stampText
       property real turn: -6
       anchors.centerIn: parent
-      readonly property string word: ({ asleep: "ASLEEP", waiting: "NO DIAL" })[face.note.reason] || "CAN'T ACT"
+      readonly property string word: ({ asleep: "ASLEEP", waiting: "NO DIAL", battery: "LOW BATTERY" })[face.note.reason] || "CAN'T ACT"
       text: word; textFormat: Text.PlainText
       font.family: face.fontFamily; font.pixelSize: face.u(24); font.bold: true; font.letterSpacing: face.u(2.9)
       color: face.alert
