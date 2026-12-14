@@ -645,7 +645,7 @@ Item {
         width: Math.min(Style.space(210), plate.width - x - Style.space(30))
 
         // What the callout says, per state: a title, then key/value rows.
-        readonly property string stamp: ({ asleep: "ASLEEP", waiting: "NO DIAL" })[root.note.reason] || "CAN'T ACT"
+        readonly property string stamp: ({ asleep: "ASLEEP", waiting: "NO DIAL", battery: "LOW BATTERY" })[root.note.reason] || "CAN'T ACT"
         readonly property var ringTool: root.tools.length > root.index ? root.tools[root.index] : ({})
         readonly property string title: root.noteKind === "turn" ? (root.note.name || "")
                                         : root.noteKind === "hint" ? (root.note.prompt || "")

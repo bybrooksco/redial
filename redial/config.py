@@ -97,6 +97,11 @@ KEEP_AWAKE_MINUTES = 30
 # shortcut: GNOME/KDE lock screens aren't processes we can see; read logind's LockedHint for them.
 SCREEN_LOCKERS = {"hyprlock", "swaylock", "gtklock", "waylock", "i3lock"}
 HAPTIC_NONE = 1
+# Weak batteries: the motor's pull resets the dial, which drops the link ~2 s after a click (LE
+# supervision timeout; btmon, 2026-12-14). The reported battery % stays high, so this is the tell.
+BROWNOUT_S = 4.0  # a drop this soon after a motor click counts as one
+BROWNOUT_COUNT = 2  # in a row, before the motor pauses and the warning shows
+BATTERY_SWAP_S = 20.0  # away at least this long (batteries out): the motor is tried again
 # Rotation stall: the dial sometimes stops sending turns while presses still arrive (2026-10-23,
 # 2026-11-06; raw hidraw showed nothing sent while turning). A menu held this long with no turn
 # at all is that stall, so the link is dropped and the dial reconnects turning again.

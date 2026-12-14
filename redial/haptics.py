@@ -5,7 +5,7 @@ import queue
 import threading
 import time
 
-from .config import HAPTIC_MIN_GAP, HAPTIC_NONE, HAPTIC_WAVEFORM
+from .config import BROWNOUT_COUNT, BROWNOUT_S, HAPTIC_MIN_GAP, HAPTIC_NONE, HAPTIC_WAVEFORM
 from .devices import HID_ID
 from .log import log
 
@@ -22,6 +22,9 @@ class Haptics:
         self.last = 0.0
         self.last_write = None  # monotonic time of the last report that reached the dial
         self.poke_ok = False
+        self.last_motor = None  # monotonic time of the last report that moved the motor
+        self.brownouts = 0  # link drops in a row that came right after a motor click
+        self.motor_paused = False  # weak batteries: clicks would reset the dial, so none are sent
         threading.Thread(target=self._worker, daemon=True).start()
 
     @staticmethod
@@ -77,6 +80,8 @@ class Haptics:
         try:
             self.fd.write(bytes([0x01, repeat, waveform, period & 0xFF, (period >> 8) & 0xFF]))
             self.last_write = time.monotonic()
+            if waveform != HAPTIC_NONE:
+                self.last_motor = self.last_write
             return True
         except OSError as exc:
             log(f"haptic write failed ({exc})")
@@ -113,9 +118,26 @@ class Haptics:
         except queue.Full:
             pass
 
+    def link_dropped(self, now):
+        """The dial dropped: True when that makes it a weak-battery dial (and pauses the motor).
+
+        Only drops right after a click count, and only in a row; a dial that sleeps on its own
+        resets the count.
+        """
+        if self.last_motor is None or now - self.last_motor > BROWNOUT_S:
+            self.brownouts = 0
+            return False
+        self.brownouts += 1
+        if self.brownouts < BROWNOUT_COUNT or self.motor_paused:
+            return False
+        self.motor_paused = True
+        return True
+
     def fire(self, pattern, rate_limit=True):
         """Queue one haptic pattern. A pattern is a single output report --
         the dial's firmware times the repeats, so nothing sleeps here."""
+        if self.motor_paused:
+            return
         now = time.monotonic()
         if rate_limit and now - self.last < HAPTIC_MIN_GAP:
             return  # too soon; this would smear into the last one

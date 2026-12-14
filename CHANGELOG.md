@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Weak-battery warning.** With tired AAAs the dial's motor pulls the voltage down far enough to reset it: it drops its Bluetooth link about 2 s after every haptic click, reconnects, and drops again on the next click, so turns go missing and it seems slow to connect. Its reported battery percentage still reads high. When the link drops right after a click twice in a row, re:dial now pauses motor clicks (turning keeps working), shows LOW BATTERY on the overlay and leaves a notification that stays until dismissed. Clicks come back after the dial has been away 20 s or more, as when the batteries are swapped.
+
 ## [0.9.1.5] - 2026-11-19
 
 ### Fixed

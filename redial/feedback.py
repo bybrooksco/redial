@@ -293,7 +293,7 @@ MENU_NOTES = MenuStream()  # turning, hints and can't-act, whenever the overlay 
 _notify_id = None  # id of our last notification, so the next one replaces it in place
 
 
-def _notify_sync(title, body=""):
+def _notify_sync(title, body="", urgent=False):
     """Show a short on-screen message.
 
     Uses Omarchy's own notifier (45 of its scripts do; `notify-send` is not in its base
@@ -305,6 +305,13 @@ def _notify_sync(title, body=""):
     if not found:
         return
     exe = found[0]
+    if urgent:  # stays until dismissed, and a tool message can't replace it
+        cmd = [exe, "--app-name", "re:dial", "-u", "critical", "-t", "0", title, body]
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=5)
+        except Exception as exc:
+            log(f"{exe} raised {exc}")
+        return
     cmd = [exe, "--app-name", "re:dial", "-t", "1100", "-p"]
     if exe == "notify-send":
         cmd += ["-h", "string:x-canonical-private-synchronous:redial"]
@@ -321,8 +328,8 @@ def _notify_sync(title, body=""):
         _notify_id = lines[-1]
 
 
-def notify(title, body=""):
-    ACTIONS.submit(_notify_sync, title, body)
+def notify(title, body="", urgent=False):
+    ACTIONS.submit(_notify_sync, title, body, urgent)
 
 
 _speech = {"proc": None, "warned": False}

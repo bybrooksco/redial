@@ -90,8 +90,13 @@ POSITIONS = []
 
 
 class Haptics:
+    motor_paused = False
+
     def fire(self, *a, **k):
         pass
+
+    def link_dropped(self, now):
+        return False
 
 
 class Recorder:
@@ -2622,6 +2627,23 @@ class MainLoop(Base):
         self.assertEqual(notes(kicked=False), ["asleep"])
         self.assertEqual(notes(kicked=True), [])
 
+    def test_a_weak_battery_drop_warns_instead_of_saying_asleep(self):
+        fx = Fixture(self)
+        said, told = [], []
+        fx.set(m, "cant_note", lambda reason, *a: said.append(reason))
+        fx.set(m, "notify", lambda *a, **k: told.append(k))
+        weak = types.SimpleNamespace(motor_paused=False, link_dropped=lambda now: True)
+        fx.set(m, "HAPTIC", weak)
+
+        def pump(fh, dial):  # in use, clicked, and the link drops
+            dial.last_action = m.time.monotonic()
+            raise OSError(19, "No such device")
+
+        fx.set(m, "pump", pump)
+        self.run_main(fx, [(pipe_with(), "/dev/event7")])
+        self.assertEqual(said, ["battery"])
+        self.assertIn({"urgent": True}, told)  # beside the ordinary "ready" note on attach
+
 
 class DeviceWatchTests(Base):
     def test_it_returns_as_soon_as_the_device_list_changes(self):
@@ -2769,6 +2791,36 @@ class StatusLoop(Base):
         with self.assertRaises(StopLoop):
             h._worker()
         self.assertEqual(calls, ["poke", (3, 120)])
+
+    def test_drops_right_after_motor_clicks_pause_the_motor_once(self):
+        # Weak AAAs: the motor's pull resets the dial, which drops ~2 s after a click (2026-12-14).
+        h = m.Haptics.__new__(m.Haptics)
+        h.brownouts, h.motor_paused, h.last = 0, False, 0.0
+        h.last_motor = None
+        self.assertFalse(h.link_dropped(100.0))  # no click yet: an ordinary drop
+        h.last_motor = 100.0
+        self.assertFalse(h.link_dropped(102.0))  # first drop after a click: not yet
+        self.assertFalse(h.link_dropped(110.0))  # a drop long after the click resets the count
+        h.last_motor = 110.0
+        self.assertFalse(h.link_dropped(112.0))
+        self.assertTrue(h.link_dropped(112.5))  # second in a row: warn, pause the motor
+        self.assertTrue(h.motor_paused)
+        self.assertFalse(h.link_dropped(113.0))  # already paused: warn only once
+        queued = []
+        h.q = types.SimpleNamespace(put_nowait=queued.append)
+        h.fire(m.PAT_TICK, rate_limit=False)
+        self.assertEqual(queued, [])  # paused: no motor click is sent
+        h.keep_awake()
+        self.assertEqual(queued, [None])  # the silent keep-awake still goes out
+
+    def test_only_motor_writes_count_as_clicks(self):
+        h = m.Haptics.__new__(m.Haptics)
+        h.last_motor, h.last_write = None, None
+        h.fd = types.SimpleNamespace(write=lambda b: None)
+        h._fire(0, 0, m.HAPTIC_NONE)
+        self.assertIsNone(h.last_motor)
+        h._fire(0, 0)
+        self.assertIsNotNone(h.last_motor)
 
     def test_keep_awake_poke_is_a_none_waveform_write_logged_once(self):
         # A read did not reset the dial's sleep timer (2026-11-06); a NONE-waveform write did.

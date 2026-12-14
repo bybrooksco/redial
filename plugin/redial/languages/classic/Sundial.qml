@@ -313,7 +313,7 @@ LookBase {
   Text {
     id: titleRight
     width: face.u(118); elide: Text.ElideRight
-    readonly property string stamp: ({ asleep: "ASLEEP", waiting: "NO DIAL" })[face.note.reason] || "CAN'T ACT"
+    readonly property string stamp: ({ asleep: "ASLEEP", waiting: "NO DIAL", battery: "LOW BATTERY" })[face.note.reason] || "CAN'T ACT"
     text: face.noteKind === "cant" ? "STATUS: " + stamp
         : face.levelShown ? "SUNDIAL"
         : face.noteKind === "hint" ? "NOTE " + (face.note.step || 1)
